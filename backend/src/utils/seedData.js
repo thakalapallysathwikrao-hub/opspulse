@@ -1,0 +1,538 @@
+const User = require('../models/User');
+const Service = require('../models/Service');
+const Incident = require('../models/Incident');
+const Deployment = require('../models/Deployment');
+const ActivityLog = require('../models/ActivityLog');
+
+const hoursAgo = (hours) => new Date(Date.now() - hours * 60 * 60 * 1000);
+const daysAgo = (days, hourOffset = 0) =>
+  new Date(Date.now() - (days * 24 + hourOffset) * 60 * 60 * 1000);
+
+const seedDatabase = async ({ reset = false } = {}) => {
+  if (reset) {
+    await Promise.all([
+      ActivityLog.deleteMany({}),
+      Incident.deleteMany({}),
+      Deployment.deleteMany({}),
+      Service.deleteMany({}),
+      User.deleteMany({}),
+    ]);
+  }
+
+  const existingUsers = await User.countDocuments();
+  const existingServices = await Service.countDocuments();
+  if (!reset && (existingUsers > 0 || existingServices > 0)) {
+    return {
+      skipped: true,
+      message: 'Database already contains records. Use --reset to replace sample data.',
+    };
+  }
+
+  const users = await User.insertMany([
+    {
+      name: 'Aarav Nair',
+      email: 'aarav.nair@friggacloud.io',
+      role: 'SRE',
+      team: 'Core Reliability',
+      avatarInitials: 'AN',
+      avatarColor: '#2563eb',
+    },
+    {
+      name: 'Meera Krishnan',
+      email: 'meera.k@friggacloud.io',
+      role: 'DevOps Lead',
+      team: 'Platform Infrastructure',
+      avatarInitials: 'MK',
+      avatarColor: '#7c3aed',
+    },
+    {
+      name: 'Rohan Kulkarni',
+      email: 'rohan.k@friggacloud.io',
+      role: 'Engineer',
+      team: 'API & Gateway',
+      avatarInitials: 'RK',
+      avatarColor: '#059669',
+    },
+    {
+      name: 'Priya Menon',
+      email: 'priya.m@friggacloud.io',
+      role: 'Engineering Manager',
+      team: 'Cloud Operations',
+      avatarInitials: 'PM',
+      avatarColor: '#d97706',
+    },
+    {
+      name: 'Devika Rao',
+      email: 'devika.r@friggacloud.io',
+      role: 'SRE',
+      team: 'Data Platform',
+      avatarInitials: 'DR',
+      avatarColor: '#0891b2',
+    },
+    {
+      name: 'Siddharth Verma',
+      email: 'siddharth.v@friggacloud.io',
+      role: 'Engineer',
+      team: 'Billing & Auth',
+      avatarInitials: 'SV',
+      avatarColor: '#dc2626',
+    },
+  ]);
+
+  const [aarav, meera, rohan, priya, devika, siddharth] = users;
+
+  const services = await Service.insertMany([
+    {
+      name: 'Edge API Gateway',
+      description: 'Primary ingress proxy handling routing, rate limiting, and TLS termination for all public APIs.',
+      environment: 'Production',
+      status: 'Operational',
+      ownerTeam: 'API & Gateway',
+      repositoryUrl: 'https://github.com/frigga-cloud/edge-api-gateway',
+    },
+    {
+      name: 'Identity & Auth Service',
+      description: 'JWT token issuer, SSO federation, and role-based access control microservice.',
+      environment: 'Production',
+      status: 'Degraded',
+      ownerTeam: 'Billing & Auth',
+      repositoryUrl: 'https://github.com/frigga-cloud/identity-auth',
+    },
+    {
+      name: 'Telemetry Ingestion Pipeline',
+      description: 'High-throughput metrics and structured log collector feeding operational alerts.',
+      environment: 'Production',
+      status: 'Operational',
+      ownerTeam: 'Data Platform',
+      repositoryUrl: 'https://github.com/frigga-cloud/telemetry-pipeline',
+    },
+    {
+      name: 'Billing Webhook Worker',
+      description: 'Asynchronous queue consumer processing subscription invoices and payment webhooks.',
+      environment: 'Production',
+      status: 'Down',
+      ownerTeam: 'Billing & Auth',
+      repositoryUrl: 'https://github.com/frigga-cloud/billing-worker',
+    },
+    {
+      name: 'Notification Dispatcher',
+      description: 'Multi-channel alert delivery engine for email, Slack, and webhook notifications.',
+      environment: 'Staging',
+      status: 'Operational',
+      ownerTeam: 'Platform Infrastructure',
+      repositoryUrl: 'https://github.com/frigga-cloud/notification-dispatcher',
+    },
+    {
+      name: 'Preview Sandbox Controller',
+      description: 'Automated ephemeral environment controller for QA and internal feature verification.',
+      environment: 'Development',
+      status: 'Operational',
+      ownerTeam: 'Core Reliability',
+      repositoryUrl: 'https://github.com/frigga-cloud/preview-controller',
+    },
+  ]);
+
+  const [gateway, auth, telemetry, billing, notifier, sandbox] = services;
+
+  // Use Incident.create in sequence so pre('save') calculates resolutionTimeMinutes accurately
+  const incidentPayloads = [
+    {
+      incidentKey: 'INC-1001',
+      title: 'Billing webhook consumer stuck in crash loop',
+      description: 'Payment webhook workers are restarting every 40 seconds after Redis pool exhaustion, causing delayed invoice confirmations.',
+      service: billing._id,
+      severity: 'Critical',
+      status: 'Investigating',
+      assignedTo: siddharth._id,
+      reportedAt: hoursAgo(3),
+      resolutionNotes: '',
+    },
+    {
+      incidentKey: 'INC-1002',
+      title: 'Elevated p95 latency on OAuth token refresh',
+      description: 'Token refresh endpoint latency climbed from 95ms to 820ms in eu-central region after recent key rotation policy update.',
+      service: auth._id,
+      severity: 'High',
+      status: 'Open',
+      assignedTo: aarav._id,
+      reportedAt: hoursAgo(6),
+      resolutionNotes: '',
+    },
+    {
+      incidentKey: 'INC-1003',
+      title: 'Intermittent 502 responses on /v2/usage endpoint',
+      description: 'Edge gateway returned 502 errors for ~1.8% of requests during traffic spike at peak hour.',
+      service: gateway._id,
+      severity: 'High',
+      status: 'Investigating',
+      assignedTo: rohan._id,
+      reportedAt: hoursAgo(14),
+      resolutionNotes: '',
+    },
+    {
+      incidentKey: 'INC-1004',
+      title: 'Slack alert delivery delayed by 12 minutes in staging',
+      description: 'Staging dispatcher queue backlog grew following a malformed webhook payload test.',
+      service: notifier._id,
+      severity: 'Medium',
+      status: 'Open',
+      assignedTo: meera._id,
+      reportedAt: daysAgo(1, 2),
+      resolutionNotes: '',
+    },
+    {
+      incidentKey: 'INC-1005',
+      title: 'TLS certificate auto-renewal warning on internal ingress',
+      description: 'Monitoring flagged staging preview ingress certificate expiring in 9 days due to DNS challenge timeout.',
+      service: sandbox._id,
+      severity: 'Low',
+      status: 'Open',
+      assignedTo: null,
+      reportedAt: daysAgo(1, 9),
+      resolutionNotes: '',
+    },
+    {
+      incidentKey: 'INC-1006',
+      title: 'Telemetry ingestion lag exceeding 5 minutes',
+      description: 'Kafka consumer group fell behind on shard 4 after burst metrics emission from batch jobs.',
+      service: telemetry._id,
+      severity: 'Critical',
+      status: 'Resolved',
+      assignedTo: devika._id,
+      reportedAt: daysAgo(2, 6),
+      resolvedAt: daysAgo(2, 4.5),
+      resolutionNotes: 'Scaled consumer replicas from 6 to 12 and rebalanced shard partitions. Backlog cleared within 18 minutes.',
+    },
+    {
+      incidentKey: 'INC-1007',
+      title: 'Rate limiter misconfiguration blocking partner IP',
+      description: 'A stricter burst rule accidentally throttled an enterprise webhook integration on Edge API Gateway.',
+      service: gateway._id,
+      severity: 'High',
+      status: 'Resolved',
+      assignedTo: rohan._id,
+      reportedAt: daysAgo(3, 8),
+      resolvedAt: daysAgo(3, 7.2),
+      resolutionNotes: 'Rolled back rate-limit policy v2.4.1 and added allowlist regression checks to release checklist.',
+    },
+    {
+      incidentKey: 'INC-1008',
+      title: 'Password reset emails missing template footer',
+      description: 'Minor formatting regression in staging notification emails after HTML layout update.',
+      service: notifier._id,
+      severity: 'Low',
+      status: 'Resolved',
+      assignedTo: meera._id,
+      reportedAt: daysAgo(4, 5),
+      resolvedAt: daysAgo(4, 3.5),
+      resolutionNotes: 'Patched MJML partial and verified rendering across major email clients.',
+    },
+    {
+      incidentKey: 'INC-1009',
+      title: 'SSO SAML assertion clock skew rejection',
+      description: 'Two enterprise tenants experienced intermittent login rejections due to 90s clock drift across auth nodes.',
+      service: auth._id,
+      severity: 'High',
+      status: 'Resolved',
+      assignedTo: aarav._id,
+      reportedAt: daysAgo(5, 10),
+      resolvedAt: daysAgo(5, 8.8),
+      resolutionNotes: 'Synced NTP daemon across all production nodes and configured 120s tolerance window.',
+    },
+    {
+      incidentKey: 'INC-1010',
+      title: 'Duplicate invoice retry events in queue',
+      description: 'Missing idempotency check caused transient retries on failed card authorization callbacks.',
+      service: billing._id,
+      severity: 'Medium',
+      status: 'Resolved',
+      assignedTo: siddharth._id,
+      reportedAt: daysAgo(7, 4),
+      resolvedAt: daysAgo(7, 1.5),
+      resolutionNotes: 'Added Redis-backed idempotency key validation with 24h TTL and reconciled affected ledger records.',
+    },
+    {
+      incidentKey: 'INC-1011',
+      title: 'Sandbox container image pull throttling',
+      description: 'Preview builds intermittently timed out pulling base images from external registry.',
+      service: sandbox._id,
+      severity: 'Medium',
+      status: 'Resolved',
+      assignedTo: priya._id,
+      reportedAt: daysAgo(9, 2),
+      resolvedAt: daysAgo(9, 0.7),
+      resolutionNotes: 'Routed pulls through internal read-through mirror cache.',
+    },
+    {
+      incidentKey: 'INC-1012',
+      title: 'High memory utilization on telemetry collector pods',
+      description: 'Collectors reached 91% memory RSS after high-cardinality label deployment.',
+      service: telemetry._id,
+      severity: 'Medium',
+      status: 'Resolved',
+      assignedTo: devika._id,
+      reportedAt: daysAgo(11, 7),
+      resolvedAt: daysAgo(11, 5.4),
+      resolutionNotes: 'Dropped unbounded request_id label and lowered flush interval to 10s.',
+    },
+  ];
+
+  const incidents = [];
+  for (const payload of incidentPayloads) {
+    const doc = await Incident.create(payload);
+    incidents.push(doc);
+  }
+
+  const deploymentPayloads = [
+    {
+      deploymentKey: 'DEP-2001',
+      service: billing._id,
+      version: 'v3.4.0',
+      environment: 'Production',
+      status: 'Failed',
+      deployedAt: hoursAgo(4),
+      deployedBy: siddharth._id,
+      deployedByName: siddharth.name,
+      releaseNotes: 'Upgraded Redis client driver and connection pool sizing. Rolled back investigation ongoing.',
+    },
+    {
+      deploymentKey: 'DEP-2002',
+      service: auth._id,
+      version: 'v2.11.2',
+      environment: 'Production',
+      status: 'In Progress',
+      deployedAt: hoursAgo(2),
+      deployedBy: aarav._id,
+      deployedByName: aarav.name,
+      releaseNotes: 'Hotfix to optimize JWKS caching and reduce token refresh latency.',
+    },
+    {
+      deploymentKey: 'DEP-2003',
+      service: gateway._id,
+      version: 'v4.8.1',
+      environment: 'Production',
+      status: 'Success',
+      deployedAt: hoursAgo(18),
+      deployedBy: rohan._id,
+      deployedByName: rohan.name,
+      releaseNotes: 'Added adaptive upstream health-check backoff and improved structured access logs.',
+    },
+    {
+      deploymentKey: 'DEP-2004',
+      service: notifier._id,
+      version: 'v1.9.4',
+      environment: 'Staging',
+      status: 'Success',
+      deployedAt: daysAgo(1, 5),
+      deployedBy: meera._id,
+      deployedByName: meera.name,
+      releaseNotes: 'Introduced retry jitter for Slack webhook failures and dead-letter queue visibility.',
+    },
+    {
+      deploymentKey: 'DEP-2005',
+      service: sandbox._id,
+      version: 'v0.14.3',
+      environment: 'Development',
+      status: 'Success',
+      deployedAt: daysAgo(1, 11),
+      deployedBy: priya._id,
+      deployedByName: priya.name,
+      releaseNotes: 'Added automatic idle environment teardown after 6 hours.',
+    },
+    {
+      deploymentKey: 'DEP-2006',
+      service: telemetry._id,
+      version: 'v5.2.0',
+      environment: 'Production',
+      status: 'Success',
+      deployedAt: daysAgo(2, 3),
+      deployedBy: devika._id,
+      deployedByName: devika.name,
+      releaseNotes: 'Optimized batch compression and increased consumer concurrency defaults.',
+    },
+    {
+      deploymentKey: 'DEP-2007',
+      service: billing._id,
+      version: 'v3.3.9',
+      environment: 'Staging',
+      status: 'Failed',
+      deployedAt: daysAgo(3, 6),
+      deployedBy: siddharth._id,
+      deployedByName: siddharth.name,
+      releaseNotes: 'Schema migration dry-run failed due to missing composite index hint.',
+    },
+    {
+      deploymentKey: 'DEP-2008',
+      service: gateway._id,
+      version: 'v4.8.0',
+      environment: 'Staging',
+      status: 'Success',
+      deployedAt: daysAgo(4, 2),
+      deployedBy: rohan._id,
+      deployedByName: rohan.name,
+      releaseNotes: 'Pre-production rollout of updated rate limiting policy and header sanitization.',
+    },
+    {
+      deploymentKey: 'DEP-2009',
+      service: auth._id,
+      version: 'v2.11.1',
+      environment: 'Production',
+      status: 'Success',
+      deployedAt: daysAgo(5, 7),
+      deployedBy: aarav._id,
+      deployedByName: aarav.name,
+      releaseNotes: 'SAML clock drift tolerance fix and improved audit metadata logging.',
+    },
+    {
+      deploymentKey: 'DEP-2010',
+      service: notifier._id,
+      version: 'v1.9.3',
+      environment: 'Development',
+      status: 'Success',
+      deployedAt: daysAgo(6, 4),
+      deployedBy: meera._id,
+      deployedByName: meera.name,
+      releaseNotes: 'Template compiler update and unit test coverage expansion.',
+    },
+    {
+      deploymentKey: 'DEP-2011',
+      service: telemetry._id,
+      version: 'v5.1.8',
+      environment: 'Staging',
+      status: 'Failed',
+      deployedAt: daysAgo(8, 3),
+      deployedBy: devika._id,
+      deployedByName: devika.name,
+      releaseNotes: 'Memory cap tuning test triggered OOMKill under synthetic load test.',
+    },
+    {
+      deploymentKey: 'DEP-2012',
+      service: sandbox._id,
+      version: 'v0.14.2',
+      environment: 'Development',
+      status: 'Success',
+      deployedAt: daysAgo(9, 1),
+      deployedBy: priya._id,
+      deployedByName: priya.name,
+      releaseNotes: 'Switched container pulls to internal mirror cache registry.',
+    },
+    {
+      deploymentKey: 'DEP-2013',
+      service: billing._id,
+      version: 'v3.3.8',
+      environment: 'Production',
+      status: 'Success',
+      deployedAt: daysAgo(10, 8),
+      deployedBy: siddharth._id,
+      deployedByName: siddharth.name,
+      releaseNotes: 'Idempotency guard rollout for card authorization webhook retries.',
+    },
+    {
+      deploymentKey: 'DEP-2014',
+      service: gateway._id,
+      version: 'v4.7.9',
+      environment: 'Production',
+      status: 'Success',
+      deployedAt: daysAgo(12, 5),
+      deployedBy: rohan._id,
+      deployedByName: rohan.name,
+      releaseNotes: 'Minor dependency security patches and keep-alive timeout tuning.',
+    },
+  ];
+
+  const deployments = await Deployment.insertMany(deploymentPayloads);
+
+  // Create realistic ActivityLog timeline entries
+  await ActivityLog.insertMany([
+    {
+      action: 'incident_created',
+      message: 'Incident INC-1001 reported on Billing Webhook Worker with Critical severity.',
+      actorName: 'Priya Menon',
+      incident: incidents[0]._id,
+      service: billing._id,
+      createdAt: hoursAgo(3),
+    },
+    {
+      action: 'incident_assigned',
+      message: 'INC-1001 assigned to Siddharth Verma (Engineer).',
+      actorName: 'Priya Menon',
+      incident: incidents[0]._id,
+      service: billing._id,
+      createdAt: hoursAgo(2.8),
+    },
+    {
+      action: 'status_changed',
+      message: 'Status changed from Open to Investigating. Inspecting Redis pool saturation after v3.4.0.',
+      actorName: 'Siddharth Verma',
+      incident: incidents[0]._id,
+      service: billing._id,
+      createdAt: hoursAgo(2.5),
+    },
+    {
+      action: 'investigation_update',
+      message: 'Confirmed maxclients limit reached on billing-redis-primary. Preparing connection cap rollback to v3.3.8.',
+      actorName: 'Siddharth Verma',
+      incident: incidents[0]._id,
+      service: billing._id,
+      createdAt: hoursAgo(1.2),
+    },
+    {
+      action: 'incident_created',
+      message: 'Incident INC-1002 reported on Identity & Auth Service with High severity.',
+      actorName: 'Aarav Nair',
+      incident: incidents[1]._id,
+      service: auth._id,
+      createdAt: hoursAgo(6),
+    },
+    {
+      action: 'deployment_recorded',
+      message: 'Deployment DEP-2002 (Identity & Auth Service v2.11.2) recorded in Production as In Progress.',
+      actorName: 'Aarav Nair',
+      service: auth._id,
+      deployment: deployments[1]._id,
+      createdAt: hoursAgo(2),
+    },
+    {
+      action: 'deployment_recorded',
+      message: 'Deployment DEP-2001 (Billing Webhook Worker v3.4.0) recorded in Production as Failed.',
+      actorName: 'Siddharth Verma',
+      service: billing._id,
+      deployment: deployments[0]._id,
+      createdAt: hoursAgo(4),
+    },
+    {
+      action: 'incident_resolved',
+      message: 'Incident resolved (Investigating → Resolved). Resolution time: 90 min. Scaled consumer replicas from 6 to 12.',
+      actorName: 'Devika Rao',
+      incident: incidents[5]._id,
+      service: telemetry._id,
+      createdAt: daysAgo(2, 4.5),
+    },
+    {
+      action: 'service_status_changed',
+      message: 'Service "Billing Webhook Worker" status changed from Operational to Down.',
+      actorName: 'Siddharth Verma',
+      service: billing._id,
+      createdAt: hoursAgo(2.9),
+    },
+    {
+      action: 'service_status_changed',
+      message: 'Service "Identity & Auth Service" status changed from Operational to Degraded.',
+      actorName: 'Aarav Nair',
+      service: auth._id,
+      createdAt: hoursAgo(5.8),
+    },
+  ]);
+
+  return {
+    skipped: false,
+    counts: {
+      users: users.length,
+      services: services.length,
+      incidents: incidents.length,
+      deployments: deployments.length,
+    },
+  };
+};
+
+module.exports = { seedDatabase };

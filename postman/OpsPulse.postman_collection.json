@@ -1,0 +1,246 @@
+{
+  "info": {
+    "_postman_id": "opspulse-frigga-cloud-api",
+    "name": "OpsPulse – Cloud Incident & Deployment Management API",
+    "description": "Complete REST API collection for OpsPulse MERN platform (Frigga Cloud Labs technical assessment).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api", "type": "string" },
+    { "key": "serviceId", "value": "", "type": "string" },
+    { "key": "incidentId", "value": "", "type": "string" },
+    { "key": "deploymentId", "value": "", "type": "string" },
+    { "key": "userId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET /api/health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Services",
+      "item": [
+        {
+          "name": "POST /api/services (Create)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Order Processing API\",\n  \"description\": \"Core API managing order lifecycle and fulfillment events.\",\n  \"environment\": \"Production\",\n  \"status\": \"Operational\",\n  \"ownerTeam\": \"Commerce Platform\"\n}"
+            },
+            "url": "{{baseUrl}}/services"
+          }
+        },
+        {
+          "name": "GET /api/services (List & Filter)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/services?environment=Production"
+          }
+        },
+        {
+          "name": "GET /api/services/:id (Details)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/services/{{serviceId}}"
+          }
+        },
+        {
+          "name": "PUT /api/services/:id (Update)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Degraded\",\n  \"ownerTeam\": \"Core Reliability\"\n}"
+            },
+            "url": "{{baseUrl}}/services/{{serviceId}}"
+          }
+        },
+        {
+          "name": "DELETE /api/services/:id",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/services/{{serviceId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Incidents",
+      "item": [
+        {
+          "name": "POST /api/incidents (Create)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"High 5xx error spike on checkout endpoint\",\n  \"description\": \"Error rate exceeded 4% in us-east-1 following traffic surge.\",\n  \"service\": \"{{serviceId}}\",\n  \"severity\": \"Critical\",\n  \"status\": \"Open\"\n}"
+            },
+            "url": "{{baseUrl}}/incidents"
+          }
+        },
+        {
+          "name": "GET /api/incidents (Search & Filter)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/incidents?severity=Critical&status=Open"
+          }
+        },
+        {
+          "name": "GET /api/incidents/:id (Detail + Timeline)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/incidents/{{incidentId}}"
+          }
+        },
+        {
+          "name": "PUT /api/incidents/:id (Update)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"severity\": \"High\",\n  \"description\": \"Error rate stabilizing after auto-scaling kicked in.\"\n}"
+            },
+            "url": "{{baseUrl}}/incidents/{{incidentId}}"
+          }
+        },
+        {
+          "name": "PATCH /api/incidents/:id/assign",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assignedTo\": \"{{userId}}\",\n  \"actorName\": \"API Tester\"\n}"
+            },
+            "url": "{{baseUrl}}/incidents/{{incidentId}}/assign"
+          }
+        },
+        {
+          "name": "POST /api/incidents/:id/updates (Investigation Note)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Isolated saturated DB connection pool on replica-2.\",\n  \"actorName\": \"On-Call SRE\"\n}"
+            },
+            "url": "{{baseUrl}}/incidents/{{incidentId}}/updates"
+          }
+        },
+        {
+          "name": "PATCH /api/incidents/:id/status (Resolve)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Resolved\",\n  \"resolutionNotes\": \"Increased connection pool limit and restarted affected pods.\",\n  \"actorName\": \"On-Call SRE\"\n}"
+            },
+            "url": "{{baseUrl}}/incidents/{{incidentId}}/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deployments",
+      "item": [
+        {
+          "name": "POST /api/deployments (Record)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"service\": \"{{serviceId}}\",\n  \"version\": \"v2.1.0\",\n  \"environment\": \"Production\",\n  \"status\": \"Success\",\n  \"deployedByName\": \"Meera Krishnan\",\n  \"releaseNotes\": \"Connection pool optimization and observability headers.\"\n}"
+            },
+            "url": "{{baseUrl}}/deployments"
+          }
+        },
+        {
+          "name": "GET /api/deployments (Filter)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/deployments?environment=Production&status=Success"
+          }
+        },
+        {
+          "name": "GET /api/deployments/:id",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/deployments/{{deploymentId}}"
+          }
+        },
+        {
+          "name": "PATCH /api/deployments/:id/status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Success\"\n}"
+            },
+            "url": "{{baseUrl}}/deployments/{{deploymentId}}/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Analytics",
+      "item": [
+        {
+          "name": "GET /api/analytics/overview",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/analytics/overview"
+          }
+        },
+        {
+          "name": "GET /api/analytics/incidents",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/analytics/incidents?days=14"
+          }
+        },
+        {
+          "name": "GET /api/analytics/deployments",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/analytics/deployments?days=14"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users & Activity",
+      "item": [
+        {
+          "name": "GET /api/users",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users"
+          }
+        },
+        {
+          "name": "GET /api/activity",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/activity?limit=15"
+          }
+        }
+      ]
+    }
+  ]
+}
