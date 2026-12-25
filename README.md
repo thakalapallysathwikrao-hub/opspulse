@@ -75,8 +75,8 @@ opspulse/
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_GITHUB_USERNAME/opspulse.git
-cd opspulse
+
+git clone https://github.com/thakalapallysathwikrao-hub/opspulse.git
 ```
 
 ### 2. Backend setup
